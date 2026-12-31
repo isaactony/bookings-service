@@ -11,6 +11,7 @@ resource "aws_sqs_queue" "confirmations" {
     deadLetterTargetArn = aws_sqs_queue.failed.arn
     maxReceiveCount     = 5
   })
+  tags = { CostCentre = "events" }
 }
 
 resource "aws_cloudwatch_log_group" "service" {
