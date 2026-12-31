@@ -1,0 +1,55 @@
+# Turns the branches that drift-repair pushes into pull requests and issues.
+name: Drift
+on:
+  push:
+    branches: ["drift/**", "drift-question/**"]
+  delete:
+
+permissions: {}
+
+jobs:
+  pull-request:
+    if: github.event_name == 'push' && !github.event.deleted && startsWith(github.ref_name, 'drift/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          git log -1 --format=%b > body.md
+          gh pr create --base main --head "$GITHUB_REF_NAME" --title "$(git log -1 --format=%s)" --body-file body.md
+
+  issue:
+    if: github.event_name == 'push' && !github.event.deleted && startsWith(github.ref_name, 'drift-question/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          { git log -1 --format=%b; echo; echo "<sub>$GITHUB_REF_NAME</sub>"; } > body.md
+          gh issue create --title "$(git log -1 --format=%s)" --body-file body.md
+
+  # The branch goes away once the difference is gone.
+  settled:
+    if: github.event_name == 'delete' && startsWith(github.event.ref, 'drift-question/')
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BRANCH: ${{ github.event.ref }}
+    steps:
+      - run: |
+          gh issue list --state open --limit 200 --json number,body \
+            --jq '.[] | select(.body | contains(env.BRANCH)) | .number' |
+          while read -r number; do
+            gh issue close "$number" --comment "AWS matches the code again."
+          done
