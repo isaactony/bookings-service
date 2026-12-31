@@ -13,6 +13,16 @@ resource "aws_sqs_queue" "confirmations" {
   })
 }
 
+# Reminders go out the day before an event.
+resource "aws_sqs_queue" "reminders" {
+  name                       = "bookings-${var.environment}-reminders"
+  visibility_timeout_seconds = var.confirmation_timeout
+  redrive_policy = jsonencode({
+    deadLetterTargetArn = aws_sqs_queue.failed.arn
+    maxReceiveCount     = 5
+  })
+}
+
 resource "aws_cloudwatch_log_group" "service" {
   name              = "/bookings/${var.environment}"
   retention_in_days = 30
